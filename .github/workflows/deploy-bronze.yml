@@ -1,0 +1,41 @@
+name: Deploy bronze catalog
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: deploy-bronze
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Install Databricks CLI
+        uses: databricks/setup-cli@29d6ef6fff8633171b332ddf59dcf0989cb3c42f
+        with:
+          version: "1.33.0"
+
+      - name: Ensure bronze exists in Unity Catalog
+        shell: bash
+        env:
+          DATABRICKS_AUTH_TYPE: oauth-m2m
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          catalogs=$(databricks catalogs list --output json)
+          if jq -e 'any(.[]; .name == "bronze")' <<< "$catalogs" >/dev/null; then
+            echo "bronze already exists."
+          else
+            databricks catalogs create bronze --output json >/dev/null
+            echo "Created bronze using default storage."
+          fi
+          databricks catalogs get bronze --output json |
+            jq -e '.name == "bronze" and .catalog_type == "MANAGED_CATALOG"' >/dev/null
+          echo "Verified the bronze catalog."
