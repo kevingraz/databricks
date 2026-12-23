@@ -1,0 +1,44 @@
+name: Deploy catalogs and build Silver
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-catalogs
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dbt on the runner
+        run: python -m pip install --quiet -r requirements.txt
+      - name: Prepare catalogs and Bronze sample
+        id: setup
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+          DATABRICKS_AUTH_TYPE: oauth-m2m
+        run: python setup_catalogs.py
+      - name: Copy Bronze to Silver and test the result
+        working-directory: dbt
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_HTTP_PATH: ${{ steps.setup.outputs.http_path }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DBT_ENV_SECRET_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+          DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+        run: dbt build --profiles-dir .

@@ -1,0 +1,8 @@
+version: 2
+sources:
+  - name: bronze
+    database: bronze
+    schema: demo
+    tables:
+      - name: order_events
+        description: Synthetic events with an intentional duplicate and null amounts.

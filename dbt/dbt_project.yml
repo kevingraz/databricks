@@ -1,0 +1,4 @@
+name: lakehouse_demo
+version: "1.0.0"
+config-version: 2
+profile: lakehouse_demo
