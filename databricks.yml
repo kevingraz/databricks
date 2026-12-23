@@ -1,0 +1,43 @@
+bundle:
+  name: lakehouse_demo
+
+variables:
+  runtime_sp:
+    description: Application ID of dbt-runtime-sp
+  warehouse_id:
+    description: SQL warehouse used for both catalog setup and dbt queries
+
+resources:
+  jobs:
+    bronze_to_silver:
+      name: Bronze to Silver (dbt)
+      run_as:
+        service_principal_name: ${var.runtime_sp}
+      tasks:
+        - task_key: copy_and_test
+          environment_key: dbt
+          dbt_task:
+            source: WORKSPACE
+            project_directory: ./dbt
+            warehouse_id: ${var.warehouse_id}
+            catalog: silver
+            schema: demo
+            commands:
+              - dbt build
+      environments:
+        - environment_key: dbt
+          spec:
+            environment_version: "4"
+            dependencies:
+              - dbt-core==1.12.8
+              - dbt-databricks==1.13.2
+
+permissions:
+  - level: CAN_MANAGE
+    service_principal_name: ${workspace.current_user.userName}
+  - level: CAN_VIEW
+    service_principal_name: ${var.runtime_sp}
+
+targets:
+  dev:
+    default: true
